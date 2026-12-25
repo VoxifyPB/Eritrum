@@ -26415,7 +26415,23 @@ do -- Settings
 	local ConfigSection = Settings:NeticSection({ Side = 'Left', Name = 'Configs', Size = 256, Place = 'configs' })
 
 	local ConfigList = ConfigSection:List({ Size = 92, Items = Library:ListConfigs(), Flag = 'config_list' })
-	local ConfigName = ConfigSection:Textbox({ Placeholder = 'config name', Flag = 'config_name' })
+	ConfigSection:Label({ Name = 'config name:' })
+
+	local ConfigName = ConfigSection:Textbox({ Placeholder = 'tap to type a name', Flag = 'config_name' })
+
+	ConfigName.Items['Textbox'].Instance.Size = UDim2.new(1, 0, 0, 30)
+
+	local Box = ConfigName.Items['Background'].Instance
+	Box.Size = UDim2.new(1, -4, 0, 26)
+
+	local Outline = Instance.new('UIStroke')
+	Outline.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	Outline.Color = Library.Theme.Accent
+	Outline.Parent = Box
+
+	local Input = ConfigName.Items['Input'].Instance
+	Input.ZIndex = Box.ZIndex + 1
+	Input.Active = true
 
 	local function Selected()
 		if type(ConfigList.Value) ~= 'string' then
@@ -26430,18 +26446,16 @@ do -- Settings
 	ConfigSection:Button({
 		Name = 'Create',
 		Callback = function()
-			if ConfigName.Value == '' then
-				Library:Notify('Enter a config name first')
-
-				return
-			end
-
 			local Name = string.gsub(ConfigName.Value, '[\\/:*?"<>|]', '')
 
 			if Name == '' then
-				Library:Notify('Invalid config name')
+				local Index = 1
 
-				return
+				while table.find(Library:ListConfigs(), 'config' .. Index) do
+					Index = Index + 1
+				end
+
+				Name = 'config' .. Index
 			end
 
 			local Saved = Library:SaveConfig(Name)
