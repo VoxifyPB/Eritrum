@@ -4888,6 +4888,8 @@ if Mobile ~= Enum.PreferredInput.Touch then
                     ApplyStrokeMode = Enum.ApplyStrokeMode.Border
                 })
 
+                getgenv().MenuButtonLabels = getgenv().MenuButtonLabels or {}
+                table.insert(getgenv().MenuButtonLabels, stealth_label)
                 local stealth_input, stealth_start, stealth_origin, stealth_moved
 
                 apply_recording_style(stealth_btn, stealth_label, stealth_stroke)
@@ -4925,7 +4927,11 @@ if Mobile ~= Enum.PreferredInput.Touch then
 
                     if stealth_moved then return end
 
-                    cfg.toggle_menu(not library[ "items" ].Enabled)
+                    if getgenv().CosmeticShown then
+                        getgenv().CosmeticClose()
+                    else
+                        cfg.toggle_menu(not library[ "items" ].Enabled)
+                    end
                 end))
             end
 
@@ -10942,6 +10948,8 @@ if Mobile ~= Enum.PreferredInput.Touch then
                 ApplyStrokeMode = Enum.ApplyStrokeMode.Border
             });
 
+            getgenv().MenuButtonLabels = getgenv().MenuButtonLabels or {}
+            table.insert(getgenv().MenuButtonLabels, items[ "other_info" ])
             local open = not getgenv().silent_load_active
             local btn = items[ "close button" ]
             local btn_input, btn_start, btn_origin, btn_moved
@@ -10951,7 +10959,7 @@ if Mobile ~= Enum.PreferredInput.Touch then
             end
 
             btn.InputBegan:Connect(LPH_NO_VIRTUALIZE(function(input)
-                if input.UserInputType ~= Enum.UserInputType.Touch then return end
+                if input.UserInputType ~= Enum.UserInputType.Touch and not (getgenv().CosmeticShown and input.UserInputType == Enum.UserInputType.MouseButton1) then return end
 
                 btn_input = input
                 btn_start = input.Position
@@ -10980,8 +10988,12 @@ if Mobile ~= Enum.PreferredInput.Touch then
                 btn_input = nil
 
                 if not btn_moved then
-                    open = not open
-                    cfg.toggle_menu(open)
+                    if getgenv().CosmeticShown then
+                        getgenv().CosmeticClose()
+                    else
+                        open = not open
+                        cfg.toggle_menu(open)
+                    end
                 end
             end))
 
@@ -59203,6 +59215,7 @@ return (function(...)
 												cosmetic_changer_sync()
 											end
 											closeButton.Activated:Connect(closeWindow)
+											getgenv().CosmeticClose = closeWindow
 											-- X in the title bar, reachable without scrolling to the bottom.
 											if handle then
 												local xButton = cosmetic_ui_button(handle, "X", UDim2.fromOffset(18, 18))
@@ -59469,6 +59482,17 @@ return (function(...)
 															pcall(cosmetic_ui_fit)
 														end
 													end
+												end
+											end
+										end
+										do
+											local innerSync = cosmetic_changer_sync
+											cosmetic_changer_sync = function(...)
+												innerSync(...)
+												local gui = cosmetic_ui.gui
+												getgenv().CosmeticShown = gui ~= nil and gui.Enabled
+												for _, label in ipairs(getgenv().MenuButtonLabels or {}) do
+													label.Text = getgenv().CosmeticShown and "X" or "toggle ui"
 												end
 											end
 										end
