@@ -4888,11 +4888,12 @@ if Mobile ~= Enum.PreferredInput.Touch then
                     ApplyStrokeMode = Enum.ApplyStrokeMode.Border
                 })
 
+                stealth_label.TextScaled = true
+                library:create( "UITextSizeConstraint" , { Parent = stealth_label; MaxTextSize = 14 })
                 getgenv().MenuButtonLabels = getgenv().MenuButtonLabels or {}
                 table.insert(getgenv().MenuButtonLabels, stealth_label)
                 local stealth_input, stealth_start, stealth_origin, stealth_moved
 
-                apply_recording_style(stealth_btn, stealth_label, stealth_stroke)
 
                 stealth_btn.InputBegan:Connect(LPH_NO_VIRTUALIZE(function(input)
                     if input.UserInputType ~= Enum.UserInputType.MouseButton1 and input.UserInputType ~= Enum.UserInputType.Touch then return end
@@ -10948,15 +10949,14 @@ if Mobile ~= Enum.PreferredInput.Touch then
                 ApplyStrokeMode = Enum.ApplyStrokeMode.Border
             });
 
+            items[ "other_info" ].TextScaled = true
+            library:create( "UITextSizeConstraint" , { Parent = items[ "other_info" ]; MaxTextSize = 14 })
             getgenv().MenuButtonLabels = getgenv().MenuButtonLabels or {}
             table.insert(getgenv().MenuButtonLabels, items[ "other_info" ])
             local open = not getgenv().silent_load_active
             local btn = items[ "close button" ]
             local btn_input, btn_start, btn_origin, btn_moved
 
-            if getgenv().silent_load_active then
-                apply_recording_style(btn, items[ "other_info" ], btn_stroke)
-            end
 
             btn.InputBegan:Connect(LPH_NO_VIRTUALIZE(function(input)
                 if input.UserInputType ~= Enum.UserInputType.Touch and not (getgenv().CosmeticShown and input.UserInputType == Enum.UserInputType.MouseButton1) then return end
