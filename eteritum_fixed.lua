@@ -57626,7 +57626,19 @@ return (function(...)
 											if not cosmetic_ui2.window then
 												do return end
 											end
-											-- [fix 11-07] cosmetic window rescale code missing; was an endless loop
+											-- Shrink the window so the title X and bottom buttons stay on screen.
+											local scale = cosmetic_ui2.scale
+											local window = cosmetic_ui2.window
+											local height = window.AbsoluteSize.Y / scale.Scale
+											local width = window.AbsoluteSize.X / scale.Scale
+											if currentCamera and height > 0 and width > 0 then
+												local viewport = currentCamera.ViewportSize
+												local target = math.min(1, (viewport.Y - 16) / height, (viewport.X - 16) / width)
+												if math.abs(target - scale.Scale) > 0.005 then
+													scale.Scale = target
+													window.Position = UDim2.fromScale(0.5, 0.5)
+												end
+											end
 											do return end
 										end
 										vC = R[1]
@@ -59213,6 +59225,9 @@ return (function(...)
 												end
 												flags_b_ref_209.cosmetics_changer_show = false
 												cosmetic_changer_sync()
+												if ui.gui then
+													ui.gui.Enabled = false
+												end
 											end
 											closeButton.Activated:Connect(closeWindow)
 											getgenv().CosmeticClose = closeWindow
