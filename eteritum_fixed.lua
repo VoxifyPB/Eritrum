@@ -9085,20 +9085,28 @@ if Mobile ~= Enum.PreferredInput.Touch then
                 if type(queue_on_teleport) ~= "function" then return end
 
                 if not state then
-                    pcall(queue_on_teleport, "")
+                    if type(clearteleportqueue) == "function" then pcall(clearteleportqueue) end
+                    getgenv().autoload_queued = nil
 
                     return
                 end
 
-                local paid = getgenv().Build == "Paid"
+                -- Queue only once per server, so the script never loads twice.
+                local env = getgenv()
+                if env.autoload_queued then return end
+                env.autoload_queued = true
 
-                if not paid then return end
+                local key = type(script_key) == "string" and script_key ~= "" and ("script_key=" .. string.format("%q", script_key) .. "\n") or ""
+                local build = type(env.Build) == "string" and ("getgenv().Build=" .. string.format("%q", env.Build) .. "\n") or ""
 
-                -- [network] the Network Hub loader (it routes RIVALS to this script), not Sleepy's loader, which was handed the
-                -- customer's Network key. The key is replayed when there is one, so a keyed session stays keyed after the teleport.
-                local key = type(script_key) == "string" and script_key ~= "" and ("script_key=" .. string.format("%q", script_key) .. ";\n") or ""
-
-                pcall(queue_on_teleport, "repeat task.wait() until game:IsLoaded()\n" .. key .. 'loadstring(game:HttpGet("https://api.luarmor.net/files/v4/loaders/ce56dac30d417395fa80d0fd55043dce.lua"))()')
+                -- Download while the next server is still loading, then run as soon as it is ready.
+                pcall(queue_on_teleport, key .. build .. [==[
+local url = "https://raw.githubusercontent.com/VoxifyPB/Eritrum/refs/heads/main/eteritum_fixed.lua"
+local ok, source = pcall(game.HttpGet, game, url)
+if not game:IsLoaded() then game.Loaded:Wait() end
+if not ok then source = game:HttpGet(url) end
+loadstring(source)()
+]==])
             end})
 
             section:toggle({type = "toggle", name = "silent load", flag = "silent_load", default = startup_data.silent_load, seperator = true, callback = function(state)
@@ -15120,20 +15128,28 @@ if Mobile ~= Enum.PreferredInput.Touch then
                 if type(queue_on_teleport) ~= "function" then return end
 
                 if not state then
-                    pcall(queue_on_teleport, "")
+                    if type(clearteleportqueue) == "function" then pcall(clearteleportqueue) end
+                    getgenv().autoload_queued = nil
 
                     return
                 end
 
-                local paid = getgenv().Build == "Paid"
+                -- Queue only once per server, so the script never loads twice.
+                local env = getgenv()
+                if env.autoload_queued then return end
+                env.autoload_queued = true
 
-                if not paid then return end
+                local key = type(script_key) == "string" and script_key ~= "" and ("script_key=" .. string.format("%q", script_key) .. "\n") or ""
+                local build = type(env.Build) == "string" and ("getgenv().Build=" .. string.format("%q", env.Build) .. "\n") or ""
 
-                -- [network] the Network Hub loader (it routes RIVALS to this script), not Sleepy's loader, which was handed the
-                -- customer's Network key. The key is replayed when there is one, so a keyed session stays keyed after the teleport.
-                local key = type(script_key) == "string" and script_key ~= "" and ("script_key=" .. string.format("%q", script_key) .. ";\n") or ""
-
-                pcall(queue_on_teleport, "repeat task.wait() until game:IsLoaded()\n" .. key .. 'loadstring(game:HttpGet("https://api.luarmor.net/files/v4/loaders/ce56dac30d417395fa80d0fd55043dce.lua"))()')
+                -- Download while the next server is still loading, then run as soon as it is ready.
+                pcall(queue_on_teleport, key .. build .. [==[
+local url = "https://raw.githubusercontent.com/VoxifyPB/Eritrum/refs/heads/main/eteritum_fixed.lua"
+local ok, source = pcall(game.HttpGet, game, url)
+if not game:IsLoaded() then game.Loaded:Wait() end
+if not ok then source = game:HttpGet(url) end
+loadstring(source)()
+]==])
             end})
 
             section:toggle({type = "toggle", name = "silent load", flag = "silent_load", default = startup_data.silent_load, seperator = true, callback = function(state)
