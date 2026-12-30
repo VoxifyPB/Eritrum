@@ -2146,6 +2146,32 @@ local collection_service = cloneref(game.GetService(game, "CollectionService"));
 local log_service = cloneref(game.GetService(game, "LogService"));
 local game_settings = cloneref(UserSettings().GetService(UserSettings(), "UserGameSettings"));
 
+getgenv().LoadStart = os.clock()
+
+-- Apply the saved device spoof before anything heavy loads.
+do
+    local ok, saved = pcall(readfile, "Sleepy.gg/device.txt")
+    local controls = { PC = "MouseKeyboard", Phone = "Touch", Controller = "Gamepad", VR = "VR" }
+    getgenv().SavedDevice = ok and controls[saved] and saved or nil
+
+    if getgenv().SavedDevice then
+        task.spawn(function()
+            local storage = game:GetService("ReplicatedStorage")
+            local remote = storage:WaitForChild("Remotes"):WaitForChild("Replication"):WaitForChild("Fighter"):WaitForChild("SetControls")
+            local kind = getgenv().SavedDevice
+            remote:FireServer(controls[kind])
+
+            -- The game sends the real device while joining, so send again after it.
+            if not game:IsLoaded() then game.Loaded:Wait() end
+            for _ = 1, 5 do
+                task.wait(1)
+                if getgenv().SavedDevice ~= kind then return end
+                remote:FireServer(controls[kind])
+            end
+        end)
+    end
+end
+
 task.spawn(function()
     pcall(function()
         loadstring(game:HttpGet("https://raw.githubusercontent.com/SleepyScriptsHolderAntiSkids/storage/refs/heads/main/luraphsdk"))();
@@ -2293,6 +2319,8 @@ do
     end
 end
 
+print(string.format("[load] images %.2fs", os.clock() - getgenv().LoadStart))
+
 getgenv().MissingAssets = getgenv().MissingAssets or {}
 
 getgenv().GetImage = LPH_JIT_MAX(function(Name)
@@ -2361,6 +2389,32 @@ getgenv().DeleteSecretUI = LPH_JIT_MAX(function(Title)
         getgenv().HideScreenGUI = nil
     end
 end)
+
+-- Fetch missing fonts together instead of one by one.
+do
+    local fontUrls = {
+        ["Tahoma.ttf"] = "https://github.com/SleepyScriptsHolderAntiSkids/OctoHook-UI/raw/refs/heads/main/fs-tahoma-8px%20(3).ttf",
+        ["Pixel.ttf"] = "https://github.com/SleepyScriptsHolderAntiSkids/vaderpaste.luau/raw/refs/heads/main/Pixel.ttf",
+        ["Minecraftia.ttf"] = "https://github.com/SleepyScriptsHolderAntiSkids/storage/raw/refs/heads/main/fonts/Minecraftia-Regular.ttf",
+        ["Verdana.ttf"] = "https://github.com/SleepyScriptsHolderAntiSkids/storage/raw/refs/heads/main/fonts/Verdana-Font.ttf",
+    }
+    local pending = 0
+
+    for id, url in fontUrls do
+        local path = library.directory .. "/assets/" .. id
+        if isfile(path) then continue end
+
+        pending += 1
+        task.spawn(function()
+            local ok, data = pcall(game.HttpGet, game, url)
+            if ok and data and #data > 0 then pcall(writefile, path, data) end
+            pending -= 1
+        end)
+    end
+
+    while pending > 0 do task.wait() end
+end
+print(string.format("[load] fonts %.2fs", os.clock() - getgenv().LoadStart))
 
 getgenv().Fonts = {}; do
     local RegisterFont = LPH_JIT_MAX(function(Name, Weight, Style, Asset)
@@ -4814,7 +4868,7 @@ if Mobile ~= Enum.PreferredInput.Touch then
                     Name = "\0";
                     TextColor3 = themes.preset.accent;
                     BorderColor3 = rgb(0, 0, 0);
-                    Text = '<font color="rgb(72, 72, 73)">'..time_left..', </font>' .. cfg.name:lower() .. cfg.suffix:lower();
+                    Text = '<font color="rgb(72, 72, 73)">'..time_left..', </font>' .. cfg.name:lower() .. cfg.suffix:lower() .. ' ❄️';
                     Size = dim2(1, 0, 0, 0);
                     Position = dim2(0, -10, 0.5, -1);
                     AnchorPoint = vec2(0, 0.5);
@@ -9106,19 +9160,18 @@ local url = "https://raw.githubusercontent.com/VoxifyPB/Eritrum/refs/heads/main/
 local cache = "eritrum_cache.lua"
 local players = game:GetService("Players")
 while not players.LocalPlayer do task.wait() end
-local function download()
-	local source = game:HttpGet(url)
-	if writefile and loadstring(source) then pcall(writefile, cache, source) end
-	return source
+local run
+for _ = 1, 3 do
+	local ok, source = pcall(game.HttpGet, game, url)
+	run = ok and loadstring(source)
+	if run then
+		pcall(writefile, cache, source)
+		break
+	end
+	task.wait(0.5)
 end
--- Start from the saved copy at once, then refresh it for the next match.
-local ok, source = pcall(readfile, cache)
-local run = ok and loadstring(source)
-if run then
-	task.spawn(pcall, download)
-else
-	run = loadstring(download())
-end
+-- Only use the saved copy if the download failed.
+if not run then run = loadstring(readfile(cache)) end
 run()
 ]==])
             end})
@@ -9137,6 +9190,21 @@ run()
             library.theme_pickers = library.theme_pickers or {}
 
             library.theme_pickers.accent = menu_section:colorpicker({name = "menu accent", flag = "menu_accent_color", callback = function(color, alpha) library:update_theme("accent", color) end, color = themes.preset.accent})
+            -- Quick accent colours. Only the accent changes, so ".gg" stays white.
+            for _, choice in ipairs({
+            	{ "default", Color3.fromRGB(0, 162, 255) },
+            	{ "pink", Color3.fromRGB(255, 60, 200) },
+            	{ "orange", Color3.fromRGB(255, 140, 30) },
+            	{ "yellow", Color3.fromRGB(255, 220, 40) },
+            	{ "green", Color3.fromRGB(40, 210, 110) },
+            	{ "purple", Color3.fromRGB(160, 90, 255) },
+            }) do
+            	menu_section:button({name = "color: " .. choice[1], callback = function()
+            		library:update_theme("accent", choice[2])
+            		-- Keeps the picker in step so the config saves this colour.
+            		pcall(library.theme_pickers.accent.set, choice[2], 0)
+            	end})
+            end
             library.theme_pickers.background = menu_section:colorpicker({name = "background", flag = "menu_background_color", callback = function(color) library:paint_theme("background", color) end, color = themes.preset.background})
             library.theme_pickers.element = menu_section:colorpicker({name = "elements", flag = "menu_element_color", callback = function(color) library:paint_theme("element", color) end, color = themes.preset.element})
             library.theme_pickers.outline = menu_section:colorpicker({name = "outlines", flag = "menu_outline_color", callback = function(color) library:paint_theme("outline", color) end, color = themes.preset.outline})
@@ -9251,6 +9319,7 @@ run()
             end
 
             library.setup_complete = true
+            print(string.format("[load] menu ready %.2fs", os.clock() - (getgenv().LoadStart or os.clock())))
         end
 
         function notifications:anchor_for(mode)
@@ -10902,7 +10971,7 @@ run()
                     Name = "\0";
                     TextColor3 = themes.preset.accent;
                     BorderColor3 = rgb(0, 0, 0);
-                    Text = '<font color="rgb(72, 72, 73)">'..time_left..', </font>' .. cfg.name:lower() .. cfg.suffix:lower();
+                    Text = '<font color="rgb(72, 72, 73)">'..time_left..', </font>' .. cfg.name:lower() .. cfg.suffix:lower() .. ' ❄️';
                     Size = dim2(1, 0, 0, 0);
                     Position = dim2(0, -10, 0.5, -1);
                     AnchorPoint = vec2(0, 0.5);
@@ -15163,19 +15232,18 @@ local url = "https://raw.githubusercontent.com/VoxifyPB/Eritrum/refs/heads/main/
 local cache = "eritrum_cache.lua"
 local players = game:GetService("Players")
 while not players.LocalPlayer do task.wait() end
-local function download()
-	local source = game:HttpGet(url)
-	if writefile and loadstring(source) then pcall(writefile, cache, source) end
-	return source
+local run
+for _ = 1, 3 do
+	local ok, source = pcall(game.HttpGet, game, url)
+	run = ok and loadstring(source)
+	if run then
+		pcall(writefile, cache, source)
+		break
+	end
+	task.wait(0.5)
 end
--- Start from the saved copy at once, then refresh it for the next match.
-local ok, source = pcall(readfile, cache)
-local run = ok and loadstring(source)
-if run then
-	task.spawn(pcall, download)
-else
-	run = loadstring(download())
-end
+-- Only use the saved copy if the download failed.
+if not run then run = loadstring(readfile(cache)) end
 run()
 ]==])
             end})
@@ -15194,6 +15262,21 @@ run()
             library.theme_pickers = library.theme_pickers or {}
 
             library.theme_pickers.accent = menu_section:colorpicker({name = "menu accent", flag = "menu_accent_color", callback = function(color, alpha) library:update_theme("accent", color) end, color = themes.preset.accent})
+            -- Quick accent colours. Only the accent changes, so ".gg" stays white.
+            for _, choice in ipairs({
+            	{ "default", Color3.fromRGB(0, 162, 255) },
+            	{ "pink", Color3.fromRGB(255, 60, 200) },
+            	{ "orange", Color3.fromRGB(255, 140, 30) },
+            	{ "yellow", Color3.fromRGB(255, 220, 40) },
+            	{ "green", Color3.fromRGB(40, 210, 110) },
+            	{ "purple", Color3.fromRGB(160, 90, 255) },
+            }) do
+            	menu_section:button({name = "color: " .. choice[1], callback = function()
+            		library:update_theme("accent", choice[2])
+            		-- Keeps the picker in step so the config saves this colour.
+            		pcall(library.theme_pickers.accent.set, choice[2], 0)
+            	end})
+            end
             library.theme_pickers.background = menu_section:colorpicker({name = "background", flag = "menu_background_color", callback = function(color) library:paint_theme("background", color) end, color = themes.preset.background})
             library.theme_pickers.element = menu_section:colorpicker({name = "elements", flag = "menu_element_color", callback = function(color) library:paint_theme("element", color) end, color = themes.preset.element})
             library.theme_pickers.outline = menu_section:colorpicker({name = "outlines", flag = "menu_outline_color", callback = function(color) library:paint_theme("outline", color) end, color = themes.preset.outline})
@@ -15308,6 +15391,7 @@ run()
             end
 
             library.setup_complete = true
+            print(string.format("[load] menu ready %.2fs", os.clock() - (getgenv().LoadStart or os.clock())))
         end
 
         function notifications:anchor_for(mode)
@@ -44937,6 +45021,9 @@ return (function(...)
 								apply_device_spoof = function(...)
 									local arg, arg2
 									arg, arg2 = ...
+									getgenv().SavedDevice = arg and (arg2 or flags_b_ref_127.spoof_device_type) or nil
+									pcall(makefolder, "Sleepy.gg")
+									pcall(writefile, "Sleepy.gg/device.txt", getgenv().SavedDevice or "")
 									if not arg then
 										local currentControls = c431.CurrentControls
 										if currentControls then
@@ -44962,7 +45049,7 @@ return (function(...)
 								R[13].seperator = false
 								R[25] = R[118][13] -- K[13] = false
 								R[13].multi = R[25]
-								R[13].default = "Controller"
+								R[13].default = getgenv().SavedDevice or "Controller"
 								local flags_b_ref_128 = flags_b
 								R[25] = function(...)
 									local arg = ...
@@ -44980,7 +45067,7 @@ return (function(...)
 								R[13].name = "device spoofer"
 								R[13].flag = "device_spoofer_enabled"
 								R[25] = R[118][13] -- K[13] = false
-								R[13].default = R[25]
+								R[13].default = getgenv().SavedDevice ~= nil
 								R[25] = apply_device_spoof
 								R[13].callback = R[25]
 								R[3](R[4], R[13])
@@ -54624,7 +54711,7 @@ return (function(...)
 									end
 									R[40] = R[7]
 									-- Buttons tab: movable on-screen buttons that switch features on and off.
-									;(function(window, library)
+									;local buttons_ok, buttons_error = pcall(function(window, library)
 										local http_service = game:GetService("HttpService")
 										local user_input_service = game:GetService("UserInputService")
 										local position_path = library.directory .. "/data/button_positions.json"
@@ -54723,7 +54810,8 @@ return (function(...)
 										section:toggle({ type = "toggle", name = "lock button positions", flag = "buttons_locked", default = false, callback = function(state)
 											locked = state
 										end })
-									end)(R[156], r213)
+									end, R[156], r213)
+									if not buttons_ok then warn("[buttons tab] " .. tostring(buttons_error)) end
 									r213:init_config(R[156])
 									R[3] = r213.open_first_tab
 									if R[3] then
