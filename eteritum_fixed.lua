@@ -9102,10 +9102,23 @@ if Mobile ~= Enum.PreferredInput.Touch then
                 -- Download while the next server is still loading, then run as soon as it is ready.
                 pcall(queue_on_teleport, key .. build .. [==[
 local url = "https://raw.githubusercontent.com/VoxifyPB/Eritrum/refs/heads/main/eteritum_fixed.lua"
-local ok, source = pcall(game.HttpGet, game, url)
-if not game:IsLoaded() then game.Loaded:Wait() end
-if not ok then source = game:HttpGet(url) end
-loadstring(source)()
+local cache = "eritrum_cache.lua"
+local players = game:GetService("Players")
+while not players.LocalPlayer do task.wait() end
+local function download()
+	local source = game:HttpGet(url)
+	if writefile and loadstring(source) then pcall(writefile, cache, source) end
+	return source
+end
+-- Start from the saved copy at once, then refresh it for the next match.
+local ok, source = pcall(readfile, cache)
+local run = ok and loadstring(source)
+if run then
+	task.spawn(pcall, download)
+else
+	run = loadstring(download())
+end
+run()
 ]==])
             end})
 
@@ -15145,10 +15158,23 @@ loadstring(source)()
                 -- Download while the next server is still loading, then run as soon as it is ready.
                 pcall(queue_on_teleport, key .. build .. [==[
 local url = "https://raw.githubusercontent.com/VoxifyPB/Eritrum/refs/heads/main/eteritum_fixed.lua"
-local ok, source = pcall(game.HttpGet, game, url)
-if not game:IsLoaded() then game.Loaded:Wait() end
-if not ok then source = game:HttpGet(url) end
-loadstring(source)()
+local cache = "eritrum_cache.lua"
+local players = game:GetService("Players")
+while not players.LocalPlayer do task.wait() end
+local function download()
+	local source = game:HttpGet(url)
+	if writefile and loadstring(source) then pcall(writefile, cache, source) end
+	return source
+end
+-- Start from the saved copy at once, then refresh it for the next match.
+local ok, source = pcall(readfile, cache)
+local run = ok and loadstring(source)
+if run then
+	task.spawn(pcall, download)
+else
+	run = loadstring(download())
+end
+run()
 ]==])
             end})
 
@@ -25929,13 +25955,6 @@ return (function(...)
 		end
 	end
 	while true do
-		R[3] = game:IsLoaded()
-		if R[3] then
-			break
-		end
-		task.wait()
-	end
-	while true do
 		R[3] = LocalPlayer
 		if R[3] then
 			break
@@ -25947,20 +25966,6 @@ return (function(...)
 		R[232] = R[3].GetService
 		R[232] = table.pack(R[232](R[233], "Players"))
 		LocalPlayer = R[6](unpack(R[232], 1, R[232].n)).LocalPlayer
-	end
-	R[3] = await_module(R[101], "LoadingScreen", R[118][85], 30) -- K[85] = true
-	R[4] = type(R[3])
-	if R[4] == "table" then
-		R[4] = typeof(R[3].LoadingScreen)
-		if R[4] == "Instance" then
-			while true do
-				R[4] = R[3].LoadingScreen.Parent
-				if not R[4] then
-					break
-				end
-				task.wait()
-			end
-		end
 	end
 	local fighter_controller = need_module(LocalPlayer, "FighterController", true, 30)
 	while true do
