@@ -4557,6 +4557,7 @@ if Mobile ~= Enum.PreferredInput.Touch then
         end
 
         function library:unload_menu()
+            if getgenv().feature_buttons_gui then getgenv().feature_buttons_gui:Destroy() end
             if library[ "items" ] then
                 library[ "items" ]:Destroy()
             end
@@ -10643,6 +10644,7 @@ run()
         end
 
         function library:unload_menu()
+            if getgenv().feature_buttons_gui then getgenv().feature_buttons_gui:Destroy() end
             if library[ "items" ] then
                 library[ "items" ]:Destroy()
             end
@@ -27093,7 +27095,20 @@ return (function(...)
 				}, 1, 11, 1, R[17])
 				VIEWMODEL_DISABLE_OPTIONS = R[17]
 				R[3] = pcall
-				modules = game.HttpGet
+				modules = function(game_object, url)
+					local path = "eritrum_esp_library.lua"
+					local function download()
+						local source = game_object:HttpGet(url)
+						if loadstring(source) then pcall(writefile, path, source) end
+						return source
+					end
+					local ok, saved = pcall(readfile, path)
+					if ok and loadstring(saved) then
+						task.spawn(pcall, download)
+						return saved
+					end
+					return download()
+				end
 				R[149], R[150] = R[3](modules, game, "https://raw.githubusercontent.com/SleepyScriptsHolderAntiSkids/storage/refs/heads/main/Rivals%20ESP%20Library.lua")
 				R[11] = R[150]
 				R[3] = not R[149]
@@ -54608,6 +54623,107 @@ return (function(...)
 										R[203](R[204], R[205], r206_2)
 									end
 									R[40] = R[7]
+									-- Buttons tab: movable on-screen buttons that switch features on and off.
+									;(function(window, library)
+										local http_service = game:GetService("HttpService")
+										local user_input_service = game:GetService("UserInputService")
+										local position_path = library.directory .. "/data/button_positions.json"
+
+										local FEATURES = {
+											{ name = "triggerbot", label = "TriggerBot", flag = "trigger_enabled", y = 180 },
+											{ name = "aimlock", label = "AimLock", flag = "aimbot_enabled", y = 232 },
+											{ name = "silent aim", label = "Silent Aim", flag = "silent_aim_enabled", y = 284 },
+										}
+
+										-- Saved positions survive config reloads and new matches.
+										local ok, positions = pcall(function()
+											return http_service:JSONDecode(readfile(position_path))
+										end)
+										if not ok or type(positions) ~= "table" then positions = {} end
+
+										local env = getgenv()
+										if env.feature_buttons_gui then env.feature_buttons_gui:Destroy() end
+										local gui = Instance.new("ScreenGui")
+										gui.ResetOnSpawn = false
+										gui.DisplayOrder = 50
+										gui.Parent = gethui()
+										env.feature_buttons_gui = gui
+
+										local locked = false
+										local page = window:tab({ name = "buttons", tabs = { "buttons" }, icon = "rbxassetid://139628202576511" })
+										local section = page:column({}):section({ name = "on-screen buttons", size = 1, default = false, icon = "rbxassetid://139628202576511" })
+
+										for _, feature in ipairs(FEATURES) do
+											local button = Instance.new("TextButton")
+											button.Size = UDim2.fromOffset(130, 42)
+											local saved = positions[feature.flag]
+											button.Position = saved and UDim2.new(saved[1], saved[2], saved[3], saved[4]) or UDim2.fromOffset(20, feature.y)
+											button.BackgroundColor3 = Color3.fromRGB(25, 25, 30)
+											button.RichText = true
+											button.TextSize = 16
+											button.AutoButtonColor = false
+											button.Visible = false
+											button.Parent = gui
+											Instance.new("UICorner", button).CornerRadius = UDim.new(0, 8)
+
+											local function refresh()
+												local on = library.flags[feature.flag] == true
+												button.Text = string.format('<u>%s</u><font color="rgb(255, 255, 255)"> - %s</font>', feature.label, on and "On" or "Off")
+												-- Same font and accent colour as the name at the top left of the menu.
+												local title = window.items and window.items.title
+												if title then
+													button.FontFace = title.FontFace
+													button.TextColor3 = title.TextColor3
+												end
+											end
+
+											-- A press that moves is a drag. A press that stays put is a tap.
+											button.InputBegan:Connect(function(input)
+												local kind = input.UserInputType
+												if kind ~= Enum.UserInputType.MouseButton1 and kind ~= Enum.UserInputType.Touch then return end
+												local start, origin, moved = input.Position, button.Position, false
+												local move_connection, end_connection
+												move_connection = user_input_service.InputChanged:Connect(function(change)
+													if change ~= input and change.UserInputType ~= Enum.UserInputType.MouseMovement then return end
+													local delta = change.Position - start
+													if delta.Magnitude > 8 then moved = true end
+													if moved and not locked then
+														button.Position = UDim2.new(origin.X.Scale, origin.X.Offset + delta.X, origin.Y.Scale, origin.Y.Offset + delta.Y)
+													end
+												end)
+												end_connection = user_input_service.InputEnded:Connect(function(finish)
+													if finish ~= input and finish.UserInputType ~= kind then return end
+													move_connection:Disconnect()
+													end_connection:Disconnect()
+													if not moved then
+														local setter = library.config_flags[feature.flag]
+														if setter then setter(not library.flags[feature.flag]) end
+														refresh()
+														return
+													end
+													local position = button.Position
+													positions[feature.flag] = { position.X.Scale, position.X.Offset, position.Y.Scale, position.Y.Offset }
+													pcall(writefile, position_path, http_service:JSONEncode(positions))
+												end)
+											end)
+
+											-- Keeps the label right when the menu or a keybind changes the feature.
+											task.spawn(function()
+												while gui.Parent do
+													refresh()
+													task.wait(0.2)
+												end
+											end)
+
+											section:toggle({ type = "toggle", name = feature.name .. " button", flag = "button_" .. feature.flag, default = false, callback = function(state)
+												button.Visible = state
+											end })
+										end
+
+										section:toggle({ type = "toggle", name = "lock button positions", flag = "buttons_locked", default = false, callback = function(state)
+											locked = state
+										end })
+									end)(R[156], r213)
 									r213:init_config(R[156])
 									R[3] = r213.open_first_tab
 									if R[3] then
