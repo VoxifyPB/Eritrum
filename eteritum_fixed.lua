@@ -1,3 +1,19 @@
+-- Send the saved device spoof before anything else loads.
+task.spawn(pcall, function()
+	local types = { PC = "MouseKeyboard", Phone = "Touch", Controller = "Gamepad", VR = "VR" }
+	local saved = readfile("Sleepy.gg/device.txt")
+	if not types[saved] then return end
+	local node = game:GetService("ReplicatedStorage")
+	for _, name in ipairs({ "Remotes", "Replication", "Fighter", "SetControls" }) do
+		node = node:WaitForChild(name, 30)
+	end
+	-- Sent a few times because the game reports the real device while it starts.
+	for _ = 1, 5 do
+		if readfile("Sleepy.gg/device.txt") ~= saved then return end
+		node:FireServer(types[saved])
+		task.wait(2)
+	end
+end)
 if not (function()
 	local okRun, clean = pcall(function()
 		local AT = (function()
@@ -9156,22 +9172,51 @@ if Mobile ~= Enum.PreferredInput.Touch then
 
                 -- Download while the next server is still loading, then run as soon as it is ready.
                 pcall(queue_on_teleport, key .. build .. [==[
+-- Send the saved device spoof before anything else loads.
+task.spawn(pcall, function()
+	local types = { PC = "MouseKeyboard", Phone = "Touch", Controller = "Gamepad", VR = "VR" }
+	local saved = readfile("Sleepy.gg/device.txt")
+	if not types[saved] then return end
+	local node = game:GetService("ReplicatedStorage")
+	for _, name in ipairs({ "Remotes", "Replication", "Fighter", "SetControls" }) do
+		node = node:WaitForChild(name, 30)
+	end
+	-- Sent a few times because the game reports the real device while it starts.
+	for _ = 1, 5 do
+		if readfile("Sleepy.gg/device.txt") ~= saved then return end
+		node:FireServer(types[saved])
+		task.wait(2)
+	end
+end)
 local url = "https://raw.githubusercontent.com/VoxifyPB/Eritrum/refs/heads/main/eteritum_fixed.lua"
 local cache = "eritrum_cache.lua"
+local etag_path = "eritrum_etag.txt"
 local players = game:GetService("Players")
 while not players.LocalPlayer do task.wait() end
+local has_cache, saved = pcall(readfile, cache)
+local has_etag, etag = pcall(readfile, etag_path)
+local headers = {}
+if has_cache and has_etag then headers["If-None-Match"] = etag end
 local run
 for _ = 1, 3 do
-	local ok, source = pcall(game.HttpGet, game, url)
-	run = ok and loadstring(source)
-	if run then
-		pcall(writefile, cache, source)
+	local ok, response = pcall(request, { Url = url, Method = "GET", Headers = headers })
+	if ok and response.StatusCode == 304 then
+		-- Unchanged on GitHub, so nothing to download.
+		run = loadstring(saved)
 		break
+	end
+	if ok and response.StatusCode == 200 then
+		run = loadstring(response.Body)
+		if run then
+			pcall(writefile, cache, response.Body)
+			pcall(writefile, etag_path, response.Headers.etag or response.Headers.ETag or response.Headers.Etag or "")
+			break
+		end
 	end
 	task.wait(0.5)
 end
 -- Only use the saved copy if the download failed.
-if not run then run = loadstring(readfile(cache)) end
+if not run then run = loadstring(saved) end
 run()
 ]==])
             end})
@@ -15228,22 +15273,51 @@ run()
 
                 -- Download while the next server is still loading, then run as soon as it is ready.
                 pcall(queue_on_teleport, key .. build .. [==[
+-- Send the saved device spoof before anything else loads.
+task.spawn(pcall, function()
+	local types = { PC = "MouseKeyboard", Phone = "Touch", Controller = "Gamepad", VR = "VR" }
+	local saved = readfile("Sleepy.gg/device.txt")
+	if not types[saved] then return end
+	local node = game:GetService("ReplicatedStorage")
+	for _, name in ipairs({ "Remotes", "Replication", "Fighter", "SetControls" }) do
+		node = node:WaitForChild(name, 30)
+	end
+	-- Sent a few times because the game reports the real device while it starts.
+	for _ = 1, 5 do
+		if readfile("Sleepy.gg/device.txt") ~= saved then return end
+		node:FireServer(types[saved])
+		task.wait(2)
+	end
+end)
 local url = "https://raw.githubusercontent.com/VoxifyPB/Eritrum/refs/heads/main/eteritum_fixed.lua"
 local cache = "eritrum_cache.lua"
+local etag_path = "eritrum_etag.txt"
 local players = game:GetService("Players")
 while not players.LocalPlayer do task.wait() end
+local has_cache, saved = pcall(readfile, cache)
+local has_etag, etag = pcall(readfile, etag_path)
+local headers = {}
+if has_cache and has_etag then headers["If-None-Match"] = etag end
 local run
 for _ = 1, 3 do
-	local ok, source = pcall(game.HttpGet, game, url)
-	run = ok and loadstring(source)
-	if run then
-		pcall(writefile, cache, source)
+	local ok, response = pcall(request, { Url = url, Method = "GET", Headers = headers })
+	if ok and response.StatusCode == 304 then
+		-- Unchanged on GitHub, so nothing to download.
+		run = loadstring(saved)
 		break
+	end
+	if ok and response.StatusCode == 200 then
+		run = loadstring(response.Body)
+		if run then
+			pcall(writefile, cache, response.Body)
+			pcall(writefile, etag_path, response.Headers.etag or response.Headers.ETag or response.Headers.Etag or "")
+			break
+		end
 	end
 	task.wait(0.5)
 end
 -- Only use the saved copy if the download failed.
-if not run then run = loadstring(readfile(cache)) end
+if not run then run = loadstring(saved) end
 run()
 ]==])
             end})
